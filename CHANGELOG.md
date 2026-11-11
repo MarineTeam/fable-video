@@ -8,6 +8,21 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Newest first. Each block is one merged pull request; the entries below the
 last block are the earlier part of this unreleased cycle.
 
+### 2026-11-11 — Next.js 16.4.6 and Sentry 10.78.0 for new critical advisories
+
+#### Security
+- **Minimum versions raised past two new critical advisories**: `next` to
+  ^16.4.6 (unauthenticated remote code execution in image optimization with
+  SVGs, GHSA-2464-fhr4-w9xw, and in `use cache` functions,
+  GHSA-673q-mjm6-r5xr; plus a Server Actions denial of service,
+  GHSA-p3m5-59mp-jv5r) and `@sentry/nextjs` to ^10.78.0 (middleware bypass
+  through the tunnel route, GHSA-mchm-gjx6-7h55). With no committed lockfile a
+  fresh install already resolved past them, but the production build from
+  2026-10-12 predates both fixes; raising the floors makes sure the next
+  build, and every one after, is past them. Two moderate advisories remain in
+  `glob`/`minimatch`, reached only through Sentry's build-time source-map
+  plugin.
+
 ### 2026-10-11 — Viewer managers can remove comments
 
 #### Changed
