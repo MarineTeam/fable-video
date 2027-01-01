@@ -8,6 +8,18 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Newest first. Each block is one merged pull request; the entries below the
 last block are the earlier part of this unreleased cycle.
 
+### 2027-01-01 — Sentry's bundler plugin gets a patched glob
+
+#### Security
+- **`overrides` gives `@sentry/bundler-plugins` glob ^15.0.21**, which brings
+  minimatch 11.0.33, clearing the last moderate `glob`/`minimatch` advisories.
+  The plugin requires glob ^13 (Sentry 11 still ^14), and no 13.x or 14.x
+  release is patched. It uses glob in one place (`globFiles`:
+  `glob(patterns, { absolute, nodir, root })`, collecting build output for
+  source-map upload); glob 15 keeps that call, and returns the same files as
+  glob 13 for Sentry's own patterns. `npm audit` reports 0 vulnerabilities.
+  **Remove the override** once Sentry's own range reaches a patched glob.
+
 ### 2026-11-11 — Next.js 16.4.6 and Sentry 10.78.0 for new critical advisories
 
 #### Security
