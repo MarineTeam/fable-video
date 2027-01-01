@@ -8,6 +8,16 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Newest first. Each block is one merged pull request; the entries below the
 last block are the earlier part of this unreleased cycle.
 
+### 2027-01-01 — Caption sanitizer in one pass
+
+#### Changed
+- **`lib/captions.js` strips cue markup and stray brackets in a single
+  replace.** The old two-step strip (tags, then every remaining `<`/`>`) was
+  already complete, but CodeQL's incomplete-multi-character-sanitization rule
+  reads one replace at a time. One pass with `TAG_OR_BRACKET` gives identical
+  output (checked against the old version on 200,000 random bracket-heavy
+  strings; the existing `<script` tests are unchanged and pass).
+
 ### 2027-01-01 — Sentry's bundler plugin gets a patched glob
 
 #### Security
