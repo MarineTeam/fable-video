@@ -614,6 +614,35 @@ setup and architecture, see [README.md](./README.md).
   collector daily; off until `CRON_SECRET` is set, and gated by that secret
   alone (see Configuration).
 
+## Series, notes, live events and staff tools
+
+For viewers:
+
+- **Search opens at the right moment** — a result found in a transcript shows the line and its time, and opens there. A phrase split across two lines is found too.
+- **Series and "Up next"** — `/series` lists ordered sets of videos with each person's progress; the watch page says "Part 2 of 6" and offers the next one when a video ends. Each person sees only the videos they may watch, numbered without gaps.
+- **Replies and reports on comments** — replies go one level deep. The author of a comment is told of a reply, and moderators of a report, by push notification where push is set up (no email). Anyone can report a comment; each person counts once and is not named.
+- **My notes** — private notes at a moment of a video, listed at `/my-notes`. Nobody else can see them in the portal, staff included; they are in an owner's backup file.
+- **Clip links** — *Share a clip* copies a link with a start and an end (`?t=730&end=870`); playback stops at the end. It gives nobody access.
+- **Passages mentioned** — Bible passages *said* in a recording ("Philippians chapter two, verses five to eight") are shown under it and count in Browse by book and passage search.
+- **Required viewing** — what a viewer's groups have been asked to watch, by when, and what is left, on the homepage.
+- **Live events** — `/live` plays a stream from YouTube, Vimeo, Cloudflare Stream or bunny.net for the people it is for. Its address is handed out only to them, and only from 15 minutes before the start.
+- **Weekly email** _(opt-in, on the activity page)_ — new videos, required viewing and unfinished videos, worked out with that person's own access. Every email has a one-click unsubscribe that needs no sign-in.
+
+For staff, in `/admin` → **Tools**. Each section appears only for those who hold its capability:
+
+| Section | Needs | What it does |
+|---|---|---|
+| Series | `videos.manage`, no group limit | Create, order and delete series |
+| Required viewing | `groups.manage`, no group limit | Ask groups to watch videos by a date, and see who has finished |
+| Live events | `videos.manage`, no group limit | Schedule a stream for everyone or for some groups |
+| Comments | `comments.manage` | Reported comments first, then the latest on every video; keep or remove |
+| Transcripts | `videos.manage` | Correct a line, or a misheard word everywhere; corrections are put back if the transcript is fetched again |
+| Drop-off | `analytics.read` | How many viewers played each twentieth of a video |
+| Export | the same capability as the screen (`viewers.read`, `shares.read`, `analytics.read`, `audit.read`), no group limit | CSV files of viewers, share links, watch activity and the audit log |
+| Backup | owners only | Download everything the portal stores, and restore it |
+
+Staff limited to certain groups see only those groups' videos here, and never an address they could not see elsewhere.
+
 ## Configuration knobs (environment)
 - `RESEND_API_KEY` + `EMAIL_FROM` — enable automatic email delivery of share
   links (`EMAIL_REPLY_TO`, `SITE_NAME` optional).
@@ -627,7 +656,7 @@ setup and architecture, see [README.md](./README.md).
   enabled in the Settings tab (Vercel deployments only).
 - `ADMIN_GEO_BYPASS_EMAILS` — email-based geo bypass with no toggle; always
   applies once set.
-- `CRON_SECRET` — switches on the scheduled transcript collector
+- `CRON_SECRET` — switches on the weekly email (`/api/cron/digest`) and the scheduled transcript collector
   (`/api/cron/transcripts`, scheduled in `vercel.json`). At least 16 random
   characters; Vercel sends it to the job automatically. Unset (or shorter),
   the route answers 404 and collection happens only when an admin opens the
@@ -649,11 +678,12 @@ setup and architecture, see [README.md](./README.md).
   next request, with no warning to whoever moved it. That is the auto-follow
   working as intended, but it means collection membership is now an access
   decision as well as an organisational one.
-- **Comments are flat, final and quiet** — there are no replies or threads, a
-  comment cannot be edited (delete and post again), nobody is notified of a new
-  one, and there is no "report" button or admin list of recent comments:
-  moderation happens on the watch page itself. Comments are not on public
-  links or share links, whose viewers are not approved accounts.
+- **Comments cannot be edited** — delete and post again. They are not on public links or share links, whose viewers are not approved accounts.
+- **Watch coverage is what the browser reports** — good enough to see who has finished, not proof against someone forging requests. A video counts as finished at 18 of its 20 parts. Drop-off counting starts with this release, so older viewing is not in the chart.
+- **A live stream is only as private as its service** — the portal decides who is given the address, not who can use it afterwards. Use an unlisted stream, or one limited to the portal's address. There is no chat, and a recording is not imported.
+- **Corrected transcripts do not change the captions in the player** — those are bunny.net's own copy.
+- **Spoken passages come from machine transcripts** — only when the book is named in full with a chapter or verse, and an existing library fills in 25 videos per search.
+- **A backup is taken by hand and holds personal data** — restoring one brings back people and share links removed since it was made. Transcripts, push subscriptions and podcast links are left out.
 - **Search matches a phrase, not a translation of one** — every language bunny produced is searched, but each as written: searching "lost sheep" finds a sermon that says it in English, not one that only says "oveja perdida". Accents are part of a word here ("donde" does not find "dónde"), as they already were for the default language.
 - **Automatic transcript collection is daily unless you are on Vercel Pro** — bunny has no webhook, so finished transcriptions are collected when an admin opens the Videos tab and by a scheduled job. On Hobby the job may only run once a day (Vercel's rule), so without an admin visit a transcript can take up to a day to appear; on Pro the schedule can be every 15 minutes. The job is off until `CRON_SECRET` is set. A job bunny never finishes is given up after three days (long enough for at least two scheduled attempts) and has to be fetched with the button.
 - **AI chapters are suggestions, and staying that way is the design** — bunny can generate chapters from the transcript, but nothing on that path writes to the stored list: suggestions are read back read-only (`lib/aiChapters.js`) and land in the admin's textarea, where a person accepts them. A background write would be a second writer for the same field, which is how hand-written chapters get silently replaced. **The field names bunny returns (`title`/`start`) are read from its docs, not from a live job** — this has never run against a real transcription, so the reader accepts a few spellings and reports anything it cannot read rather than returning an empty list.
@@ -667,8 +697,7 @@ setup and architecture, see [README.md](./README.md).
   become chapters and every other line is listed as ignored, so nothing is
   dropped silently. What does not exist is reading a description from
   bunny.net automatically.)
-- **Passages are read from titles and notes only** — not from what was said.
-  The 66-book Protestant canon only; translations are ignored ("John 3:16
+- **Passages are read one way** — the 66-book Protestant canon only; translations are ignored ("John 3:16
   (ESV)" is John 3:16), and verses are checked against a ceiling of 176
   rather than each chapter's real length. Browsing is by book; there is no
   chapter-by-chapter view.

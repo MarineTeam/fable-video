@@ -1169,6 +1169,62 @@ playback, or the data layer:
 
 ---
 
+## lib/features: what must stay true (2027-01-01)
+
+Series, notes, clips, required viewing, live events, the weekly email, spoken passages, transcript
+corrections, comment reports, exports and backup live in `lib/features` and `components/features`,
+**the same files in all three portals**. Everything specific to this one is in `lib/portal.js`. Change a
+shared file in one portal and the others need the same change; do not import this portal's own modules
+into it (`lib/scripture.js`, `lib/comments.js` and `lib/redis.js` are the exceptions — all three have them).
+
+- **Access has one answer.** Viewer routes call `requireViewerCtx`, then `visibleVideo` / `visibleVideos`, which apply
+  the portal's own approval, region, group and publish-window rules. A video out of reach and one that does not exist
+  are both the same 404.
+- **Staff routes call `requireStaffCtx` first.** Portal-wide ones pass `unscoped: true`; the rest ask
+  `videoAllowed(video)`. Backup is owners only. `admin/tools` opens to any capability it lists and returns only the
+  sections that person may use.
+- **`/api/unsubscribe` has no session, on purpose.** Its HMAC token names one address, and the one thing it can do is
+  turn that address's email off. POST only, so a link scanner cannot trigger it. `proxy.js`'s matcher leaves it out.
+- **`/api/cron/digest`** is gated by `CRON_SECRET` like the other job. An address is claimed before its email is sent
+  and released on failure: never two in a week. Access is decided at sending time.
+- **A live address reaches only the people the event is for**, and only once it opens. It is framed only if
+  `embedAddress` recognises the service.
+- **Watch coverage is client-reported.** Nothing may be unlocked by it.
+- **A backup never contains** push subscriptions, podcast tokens or transcripts (`LEFT_OUT` in `backup.js`). A new key
+  that is a credential must be added there.
+- **New keys here go into `cleanup.js`**, which the per-video and per-viewer clean-up call.
+
+| Route | Guard |
+|---|---|
+| `series`, `my-notes`, `watched`, `required`, `live`, `digest`, `search-moments`, `comment-report` | `requireViewerCtx` |
+| `admin/series`, `admin/live` | `videos.manage`, unscoped |
+| `admin/required` | `groups.manage`, unscoped |
+| `admin/export` | the capability of each file, unscoped |
+| `admin/transcript` · `admin/dropoff` · `admin/comments` | `videos.manage` · `analytics.read` · `comments.manage`, per video under a group limit |
+| `admin/tools` | any of the above |
+| `admin/backup` | owner |
+| `cron/digest` | `CRON_SECRET` |
+| `unsubscribe` | signed token |
+
+| Key (after `fablevideo:`) | Type | Shape | Written by | Limit |
+|---|---|---|---|---|
+| `watched:{email}` | HASH | video id → bitmask of the 20 parts played | `PLAY_SCRIPT` (`watchedStore.js`) via `/api/watched` | deleted with the viewer |
+| `retention:{video}` | HASH | part 0–19 → how many viewers played it; no identity | the same script, staff left out | deleted with the video |
+| `mynotes:{email}` | HASH | video id → that person's notes | `myNotes.js` via `/api/my-notes`; read only for its owner | deleted with the viewer |
+| `series` | HASH | id → `{title, description, videoIds}` | `seriesStore.js` | 200 series |
+| `assignments` | HASH | id → `{title, note, groupIds, videoIds, due}` | `assignments.js` | 100 |
+| `live` | HASH | id → event, including the embed address | `liveStore.js` | 100 |
+| `commentreports` | HASH | `{video}:{comment}` → `{by: [keyed hashes], at}`; never an address | `commentReports.js` | cleared with the comment or video |
+| `transcript_fixes` | HASH | `{video}[:{lang}]` → `[{start, from, to}]` | `transcriptFixes.js`, reapplied by the captions store on every write | 2,000 per transcript; deleted with the video |
+| `spokenrefs` | HASH | video id → passages said; derived, rebuilt when missing | `spokenStore.js` | dropped when the transcript changes |
+| `digest_optin` | HASH | email → when they turned the weekly email on | `digestStore.js` | deleted with the viewer |
+| `digest_sent:{Monday}` | SET | addresses claimed for that week's email | `digestStore.js` | 21 days |
+
+Comments (`comments:{video}`) also gained `parentId`, always a top-level comment.
+
+**Verify with:** `npm test -- features scopedStaffRoutes`. `features.redis.test.js` runs every route above against a
+real redis-server, and fails if a route built on `lib/portal.js` is not in its list.
+
 ## Provenance and maintenance
 
 Written 2026-07-13 by re-reading every file cited above directly (not from the common

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import WatermarkOverlay from "./WatermarkOverlay";
 import TranscriptPanel from "./TranscriptPanel";
 import { formatTimestamp } from "../lib/chapters";
+import { announceEnded, announceTime, obey } from "../lib/features/playerEvents";
 import { linkAtTime } from "../lib/timestampLink";
 
 // Wraps the tokenized bunny.net embed with player.js to remember playback
@@ -30,6 +31,7 @@ export default function ResumablePlayer({ src, videoId, watermark, chapters, sta
     const requested = Number.isFinite(startAt) && startAt >= 0 ? Math.floor(startAt) : null;
     let disposed = false;
     let saveTimer = null;
+    let disconnect = null;
     let lastKnown = { t: 0, d: 0 };
 
     const save = () => {
@@ -53,6 +55,10 @@ export default function ResumablePlayer({ src, videoId, watermark, chapters, sta
           if (disposed) return;
           playerRef.current = player;
           setSeekable(true);
+          // The page's other parts (lib/features) follow along and can ask for
+          // a moment. 'ready' can arrive more than once.
+          disconnect?.();
+          disconnect = obey(player);
           if (requested !== null) {
             try {
               player.setCurrentTime(requested);
@@ -80,11 +86,13 @@ export default function ResumablePlayer({ src, videoId, watermark, chapters, sta
               d: Math.floor(duration || 0),
             };
             setPosition(lastKnown.t);
+            announceTime(videoId, seconds, duration);
           });
           player.on("pause", save);
           player.on("ended", () => {
             lastKnown = { ...lastKnown, t: lastKnown.d };
             save();
+            announceEnded(videoId);
           });
           saveTimer = setInterval(save, 10000);
         });
@@ -96,6 +104,7 @@ export default function ResumablePlayer({ src, videoId, watermark, chapters, sta
 
     return () => {
       disposed = true;
+      disconnect?.();
       playerRef.current = null;
       clearInterval(saveTimer);
       save();

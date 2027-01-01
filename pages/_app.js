@@ -1,4 +1,5 @@
 import "../styles/globals.css";
+import "../styles/features.css";
 import { useEffect } from "react";
 import Head from "next/head";
 import { Inter } from "next/font/google";
