@@ -9,6 +9,7 @@
 // enforce it.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Head from "next/head";
+import Tools from "../components/features/admin/Tools";
 import AppShell from "../components/AppShell";
 import {
   CheckIcon,
@@ -5514,6 +5515,20 @@ const TABS = [
   ["settings", "Settings", CAP.SETTINGS_MANAGE],
   ["activity", "Activity", CAP.AUDIT_READ],
   ["analytics", "Analytics", CAP.ANALYTICS_READ],
+  // Any one of these; each section inside decides for itself (/api/admin/tools).
+  [
+    "tools",
+    "Tools",
+    [
+      CAP.VIDEOS_MANAGE,
+      CAP.GROUPS_MANAGE,
+      CAP.COMMENTS_MANAGE,
+      CAP.VIEWERS_READ,
+      CAP.SHARES_READ,
+      CAP.AUDIT_READ,
+      CAP.ANALYTICS_READ,
+    ],
+  ],
 ];
 
 export default function Admin({ user, owner, capabilities, siteName, scopeGroups = null }) {
@@ -5522,7 +5537,7 @@ export default function Admin({ user, owner, capabilities, siteName, scopeGroups
     [capabilities]
   );
   const visibleTabs = useMemo(
-    () => TABS.filter(([, , capability]) => (capabilities || []).includes(capability)),
+    () => TABS.filter(([, , needs]) => [needs].flat().some((cap) => (capabilities || []).includes(cap))),
     [capabilities]
   );
   const [tab, setTab] = useState(() => visibleTabs[0]?.[0] || "videos");
@@ -5681,6 +5696,7 @@ export default function Admin({ user, owner, capabilities, siteName, scopeGroups
       ) : null}
       {tab === "activity" ? <ActivityTab /> : null}
       {tab === "analytics" ? <AnalyticsTab /> : null}
+      {tab === "tools" ? <Tools /> : null}
     </AppShell>
   );
 }

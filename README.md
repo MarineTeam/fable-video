@@ -313,7 +313,7 @@ Inert until both VAPID keys are set. Generate them with
 
 | Variable | What it does |
 | --- | --- |
-| `CRON_SECRET` | Switches on `/api/cron/transcripts`, the scheduled job that collects finished transcriptions. 16+ random characters (**secret**); Vercel sends it to the job as `Authorization: Bearer …` on every run. Unset, blank or shorter → the route answers 404 and transcripts are collected only when an admin opens the Videos tab. |
+| `CRON_SECRET` | Switches on the weekly email (`/api/cron/digest`) and `/api/cron/transcripts`, the scheduled job that collects finished transcriptions. 16+ random characters (**secret**); Vercel sends it to the job as `Authorization: Bearer …` on every run. Unset, blank or shorter → the route answers 404 and transcripts are collected only when an admin opens the Videos tab. |
 
 The schedule lives in `vercel.json` and is **daily** (`0 6 * * *`, UTC),
 because Vercel's Hobby plan refuses to deploy a cron that runs more often. On
@@ -493,7 +493,7 @@ pages/
                            apple-mobile-web-app-title meta tag
   index.js                Homepage — thumbnail grid/list, search, collections, continue-watching
   activity.js             "My activity" — per-viewer full watch history (server-gated)
-  admin.js                Tabbed admin panel (server-gated) — Videos/Viewers/Shares/Settings/Activity/Analytics
+  admin.js                Tabbed admin panel (server-gated) — Videos/Viewers/Shares/Settings/Activity/Analytics/Tools
   api/
     videos.js             Page of videos for approved viewers (rate-limited)
     collections.js        Collection list for the homepage filter (approved viewers)
@@ -507,6 +507,9 @@ pages/
     mylist.js             The viewer's saved queue (My List)
     rating.js             The viewer's own 👍/👎 on one video
     comments.js           Comments under a video — list / add / delete (gated like watching)
+    series.js, my-notes.js, watched.js, required.js, live.js, digest.js,
+    search-moments.js, comment-report.js     Viewer routes of lib/features (below)
+    unsubscribe.js        Stops the weekly email from its signed link — no session, POST only
     transcript/[id].js    One video's transcript, gated like the watch page
     feed/[token].js       Private podcast feed (RSS); feed/[token]/[file].js is episode art
     feed-token.js         The viewer's own feed link — create / rotate
@@ -594,6 +597,9 @@ lib/
   ratingScripts.js        Lua scripts that write a vote and its totals in one step
   comments.js             Comment rules: text, display name, who sees an email (pure)
   commentsStore.js        Comments per video (Redis; cap enforced by a Lua script)
+  portal.js               What lib/features needs from this portal: access, library, groups, mail
+  features/               Series, notes, required viewing, live events, weekly email, spoken passages,
+                          transcript corrections, exports, backup. The same files in all three portals.
   appIcon.js              Admin-set app icon: PNG-only validation (pure)
   uploadGrants.js         Groups ticked at upload time
   params.js               Request-parameter readers that reject wrong types
@@ -723,6 +729,8 @@ enforce it independently.
 - **Analytics** — total views, 30-day views, watch time, video count, a 30-day
   views chart, a most-watched list, and a collapsible **per-video share
   analytics** panel rolling up existing share-link tracking.
+- **Tools** — series, required viewing, live events, all comments, transcript corrections, drop-off, CSV exports and
+  backup; each for those who hold its capability (see "Series, live events, the weekly email and staff tools").
 
 ---
 
@@ -814,6 +822,22 @@ in Apple's public directory, and every denial — unknown address, retired
 address, or an account that lost access — returns an identical `404`.
 
 ---
+
+## Series, live events, the weekly email and staff tools
+
+[FEATURES.md](FEATURES.md) lists what these do. What needs setting up, or care:
+
+- **Weekly email** — needs `RESEND_API_KEY` and `EMAIL_FROM`, the portal's address (`APP_BASE_URL`) and `CRON_SECRET` (16+ random characters). Until
+  all are set, the checkbox is not offered. `/api/cron/digest` runs on Friday and Saturday mornings (UTC,
+  `vercel.json`); nobody gets two in a week, and the second run finishes what the first could not.
+- **Required viewing and group-only events** go by groups (viewer tags). Asking a group to watch a video does not
+  give it access; the report marks videos a member cannot see.
+- **Live events** — paste the stream's address from YouTube, Vimeo, Cloudflare Stream or bunny.net. Make the stream
+  unlisted, or limit it to this portal's address at the service: the portal cannot make it private.
+- **Backup** (owners) — *Download a backup* saves one JSON file of everything in Redis except transcripts, rate limits,
+  push subscriptions and podcast links. It holds email addresses and private notes, so store it accordingly. *Restore*
+  replaces every item the file mentions and leaves the rest, which also brings back people removed and share links
+  revoked since. Keep the page open until it says it has finished.
 
 ## Security notes
 

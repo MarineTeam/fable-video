@@ -1,7 +1,8 @@
 // Comments under a video.
 //
 //   GET    ?videoId=...             -> { comments: [...] }, oldest first
-//   POST   { videoId, text }        -> { comment } — added as the caller
+//   POST   { videoId, text, parentId? } -> { comment } — added as the caller, as a
+//                                      reply when parentId names a comment
 //   DELETE ?videoId=...&id=...      -> removes one comment
 //
 // GATED LIKE WATCHING. Reading, writing and deleting all require the video to
@@ -25,8 +26,11 @@ import { CAP, hasCapability } from "../../lib/capabilities";
 import { cleanCommentText, commentView, displayName } from "../../lib/comments";
 import { addComment, deleteComment, getComment, listComments } from "../../lib/commentsStore";
 import { requireAccess } from "../../lib/guard";
+import { notifyComment } from "../../lib/features/commentNotify";
+import { clearReport } from "../../lib/features/commentReports";
 import { withMonitorApi } from "../../lib/monitor";
 import { oneTrimmed } from "../../lib/params";
+import { anyVideo } from "../../lib/portal";
 import { allowRequest } from "../../lib/ratelimit";
 import { scopeAllows } from "../../lib/roles";
 import { isScoped } from "../../lib/staffScopeRules";
@@ -84,6 +88,17 @@ async function handler(req, res) {
     const cleaned = cleanCommentText(req.body?.text);
     if (!cleaned.ok) return res.status(400).json({ error: cleaned.error });
 
+    // A reply to a reply joins the same thread, so nesting stays one level.
+    let parent = null;
+    if (req.body?.parentId !== undefined) {
+      try {
+        parent = await getComment(videoId, req.body.parentId);
+      } catch {
+        return res.status(502).json({ error: "Could not save your comment" });
+      }
+      if (!parent) return res.status(404).json({ error: "That comment is no longer there" });
+    }
+
     let profileName = "";
     try {
       profileName = (await auth0.getSession(req))?.user?.name || "";
@@ -97,10 +112,13 @@ async function handler(req, res) {
         email: access.email,
         name: displayName(profileName, access.email),
         text: cleaned.text,
+        parentId: parent ? parent.parentId || parent.id : null,
       });
       if (!result.ok) {
         return res.status(409).json({ error: "This video has reached its comment limit" });
       }
+      const video = await anyVideo(videoId).catch(() => null);
+      if (video) await notifyComment({ video, comment: result.comment, parent });
       return res.json({ comment: commentView(result.comment, viewOptions) });
     } catch (err) {
       console.error("Could not save a comment:", err);
@@ -125,6 +143,7 @@ async function handler(req, res) {
   }
   try {
     await deleteComment(videoId, comment.id);
+    await clearReport(videoId, comment.id).catch(() => {});
   } catch (err) {
     console.error("Could not delete a comment:", err);
     return res.status(502).json({ error: "Could not delete the comment" });

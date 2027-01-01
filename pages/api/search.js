@@ -27,6 +27,8 @@ import { allowRequest } from "../../lib/ratelimit";
 import { fetchVideoLibrary } from "../../lib/videoList";
 import { getTranscriptTextMap, matchingTranslatedIds } from "../../lib/captionsStore";
 import { MAX_RESULTS, searchLibrary } from "../../lib/search";
+import { parsePassageQuery, passageMatches } from "../../lib/scripture";
+import { spokenRefs } from "../../lib/features/spokenStore";
 import { withMonitorApi } from "../../lib/monitor";
 
 async function handler(req, res) {
@@ -73,6 +75,15 @@ async function handler(req, res) {
     translatedIds = await matchingTranslatedIds(query);
   } catch (err) {
     console.error("Could not search translated transcripts:", err);
+  }
+
+  // A search for a passage also finds the recordings that mention it aloud
+  // ("turn to Philippians chapter two"). Never throws; {} when unavailable.
+  const passage = parsePassageQuery(query);
+  if (passage) {
+    const spoken = await spokenRefs(library.videos.map((video) => video.id));
+    const heard = Object.keys(spoken).filter((id) => passageMatches(spoken[id], passage));
+    translatedIds = new Set([...translatedIds, ...heard]);
   }
 
   const result = searchLibrary({

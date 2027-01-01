@@ -9,6 +9,9 @@ import ResumablePlayer from "../../../components/ResumablePlayer";
 import SaveToListButton from "../../../components/SaveToListButton";
 import RatingButtons from "../../../components/RatingButtons";
 import Comments from "../../../components/Comments";
+import SpokenPassages from "../../../components/features/SpokenPassages";
+import WatchExtras from "../../../components/features/WatchExtras";
+import { spokenLabels } from "../../../lib/features/spokenStore";
 import { getMyList, getRatings } from "../../../lib/store";
 import { isSaved } from "../../../lib/mylist";
 import { ratingOf } from "../../../lib/ratings";
@@ -114,6 +117,9 @@ async function gssp({ req, params, query, resolvedUrl }) {
     console.error("Could not read the video's chapters or notes:", err);
   }
 
+  // Never throws: {} when it cannot be read.
+  const spoken = (await spokenLabels([video.guid]))[video.guid] || [];
+
   // Read server-side so the button never paints "Save" on a video that is
   // already saved. Best-effort: an unreadable list means the button starts
   // unsaved, which one click corrects, rather than breaking the page.
@@ -149,6 +155,7 @@ async function gssp({ req, params, query, resolvedUrl }) {
       watermarkText,
       chapters,
       notes,
+      spoken,
       saved,
       vote,
       // Null when there is no ?t=, or when it is not a timestamp we accept.
@@ -171,6 +178,7 @@ export default function WatchVideo({
   siteName,
   chapters,
   notes,
+  spoken,
   saved,
   vote,
   startAt,
@@ -198,6 +206,7 @@ export default function WatchVideo({
         chapters={chapters}
         startAt={startAt}
       />
+      <WatchExtras videoId={video.id} />
       {passages.length ? (
         <nav className="passages" aria-label="Passages in this video">
           {/* Each passage opens the library searched for it, which finds
@@ -232,6 +241,11 @@ export default function WatchVideo({
           </div>
         </section>
       ) : null}
+      <SpokenPassages
+        labels={spoken}
+        shown={passages.map(formatReference)}
+        hrefFor={passageSearchHref}
+      />
       <Comments videoId={video.id} />
     </AppShell>
   );

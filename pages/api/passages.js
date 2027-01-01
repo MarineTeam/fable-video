@@ -12,7 +12,8 @@
 import { requireAccess } from "../../lib/guard";
 import { allowRequest } from "../../lib/ratelimit";
 import { fetchVideoLibrary } from "../../lib/videoList";
-import { bookIndex } from "../../lib/scripture";
+import { bookIndex, videoReferences } from "../../lib/scripture";
+import { spokenRefs } from "../../lib/features/spokenStore";
 import { withMonitorApi } from "../../lib/monitor";
 
 async function handler(req, res) {
@@ -36,7 +37,11 @@ async function handler(req, res) {
     console.error("Could not read the library for the book index:", err);
     return res.status(502).json({ error: "Could not load the book list" });
   }
-  return res.json({ books: bookIndex(library.videos) });
+  // Passages heard in a recording count too, and /api/search finds them.
+  const spoken = await spokenRefs(library.videos.map((video) => video.id));
+  return res.json({
+    books: bookIndex(library.videos, (video) => videoReferences(video).concat(spoken[video.id] || [])),
+  });
 }
 
 export default withMonitorApi(handler);

@@ -55,6 +55,8 @@ export const config = {
     // too: their caller is Vercel's cron runner, which has no session and
     // whose requests may carry no country, so geo enforcement would refuse
     // them. CRON_SECRET is their gate (lib/cronAuth.js).
-    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|manifest.webmanifest|sw.js|icon-192.png|icon-512.png|icon-maskable-512.png|apple-touch-icon.png|api/app-icon|api/cron/).*)",
+    // So is turning off the weekly email: mail services do it from wherever
+    // they happen to be, and the signed token is the gate.
+    "/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|manifest.webmanifest|sw.js|icon-192.png|icon-512.png|icon-maskable-512.png|apple-touch-icon.png|api/app-icon|api/cron/|unsubscribe|api/unsubscribe).*)",
   ],
 };

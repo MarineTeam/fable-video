@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
+import ActivityExtras from "../components/features/ActivityExtras";
 import AppShell from "../components/AppShell";
 import { PlayIcon } from "../components/icons";
 import { auth0 } from "../lib/auth0";
@@ -215,6 +216,7 @@ export default function Activity({ user, admin, approved, siteName }) {
           </label>
         ) : null}
       </div>
+      {viewAs ? null : <ActivityExtras />}
       {error ? <div className="notice notice-error">{error}</div> : null}
       {items === null ? (
         <div className="muted loading-note">Loading…</div>

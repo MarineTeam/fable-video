@@ -10,6 +10,8 @@ import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import AppShell from "../components/AppShell";
+import HomeExtras from "../components/features/HomeExtras";
+import SearchMoment, { momentHref, useMoments } from "../components/features/SearchMoment";
 import { PlayIcon, SearchIcon } from "../components/icons";
 import { auth0 } from "../lib/auth0";
 import { blockedByEmailVerification, normalizeEmail } from "../lib/auth";
@@ -443,6 +445,8 @@ export default function Home({
   const safePage = Math.min(page, totalPages);
   const videos = filtered.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE);
 
+  const moments = useMoments(debouncedQuery, videos.map((video) => video.id));
+
   if (!approved) {
     return (
       <AppShell user={user} admin={admin} siteName={siteName}>
@@ -523,6 +527,7 @@ export default function Home({
 
       {!debouncedQuery && !collection ? (
         <>
+          <HomeExtras />
           {/* Above continue-watching: this is what the viewer CHOSE, that is
               what they happened to start. */}
           <MyList items={savedItems} thumbnails={thumbnails} />
@@ -560,7 +565,7 @@ export default function Home({
           {videos.map((video) => (
             <Link
               key={video.id}
-              href={`/watch/video/${video.id}`}
+              href={momentHref(video.id, moments[video.id])}
               className="video-card"
             >
               <div className="thumb-wrap">
@@ -577,7 +582,10 @@ export default function Home({
                   <span className="duration-tag">{formatDuration(video.length)}</span>
                 ) : null}
               </div>
-              <span className="video-card-title">{video.title}</span>
+              <span className="video-card-title">
+                {video.title}
+                <SearchMoment moment={moments[video.id]} />
+              </span>
             </Link>
           ))}
         </div>
@@ -586,13 +594,16 @@ export default function Home({
           {videos.map((video) => (
             <Link
               key={video.id}
-              href={`/watch/video/${video.id}`}
+              href={momentHref(video.id, moments[video.id])}
               className="video-list-row"
             >
               <span className="video-list-play">
                 <PlayIcon size={14} />
               </span>
-              <span className="video-list-title">{video.title}</span>
+              <span className="video-list-title">
+                {video.title}
+                <SearchMoment moment={moments[video.id]} />
+              </span>
               {video.length ? (
                 <span className="muted small">{formatDuration(video.length)}</span>
               ) : null}
