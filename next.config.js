@@ -13,6 +13,7 @@ const nextConfig = {
     return {
       beforeFiles: [
         { source: "/manifest.webmanifest", destination: "/api/manifest" },
+        { source: "/.well-known/assetlinks.json", destination: "/api/assetlinks" },
       ],
     };
   },

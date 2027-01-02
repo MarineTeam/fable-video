@@ -5,12 +5,13 @@ import Head from "next/head";
 import { Inter } from "next/font/google";
 import IdleTimeout from "../components/IdleTimeout";
 import QueryMonitor from "../components/QueryMonitor";
+import Translate from "../components/features/Translate";
 import { applyResolvedTheme } from "../lib/theme-client";
 import { resolveSiteName } from "../lib/siteName";
 
 const inter = Inter({ subsets: ["latin"] });
 
-export default function App({ Component, pageProps }) {
+export default function App({ Component, pageProps, router }) {
   // Fetch the admin-chosen palette and apply it; the resolved theme is cached
   // in localStorage so _document's pre-paint script prevents color flicker on
   // the next visit.
@@ -33,6 +34,12 @@ export default function App({ Component, pageProps }) {
   useEffect(() => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
     const register = () => navigator.serviceWorker.register("/sw.js").catch(() => {});
+    // The page may have finished loading before this runs; waiting then would
+    // wait for ever.
+    if (document.readyState === "complete") {
+      register();
+      return undefined;
+    }
     window.addEventListener("load", register);
     return () => window.removeEventListener("load", register);
   }, []);
@@ -47,6 +54,7 @@ export default function App({ Component, pageProps }) {
       </Head>
       {pageProps.user ? <IdleTimeout /> : null}
       <Component {...pageProps} />
+      <Translate path={router.pathname} />
       {pageProps.user ? <QueryMonitor ssrStats={pageProps._monitor} /> : null}
     </div>
   );

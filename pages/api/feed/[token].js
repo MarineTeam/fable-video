@@ -20,6 +20,7 @@ import { resolveFeedRequest } from "../../../lib/feedAccess";
 import { buildPodcastFeed } from "../../../lib/podcast";
 import { mediaEnabled } from "../../../lib/bunnyMedia";
 import { getAppIconVersion, getSiteName } from "../../../lib/store";
+import { audioIndex } from "../../../lib/features/listening";
 import { oneString } from "../../../lib/params";
 import { allowRequest } from "../../../lib/ratelimit";
 import { withMonitorApi } from "../../../lib/monitor";
@@ -55,11 +56,13 @@ async function handler(req, res) {
   let library;
   let siteName;
   let iconVersion;
+  let audio;
   try {
-    [library, siteName, iconVersion] = await Promise.all([
+    [library, siteName, iconVersion, audio] = await Promise.all([
       fetchVideoLibrary(resolved.access.videoScope, { groupIds: resolved.access.groupIds }),
       getSiteName().catch(() => null),
       getAppIconVersion().catch(() => null),
+      audioIndex(),
     ]);
   } catch (err) {
     console.error("Could not build the podcast feed:", err);
@@ -76,7 +79,8 @@ async function handler(req, res) {
     notes: video.notes,
     length: video.length,
     publishedAt: video.dateUploaded,
-    enclosureUrl: `${base}/api/feed/${encodeURIComponent(token)}/${encodeURIComponent(video.id)}.mp4`,
+    enclosureUrl: `${base}/api/feed/${encodeURIComponent(token)}/${encodeURIComponent(video.id)}.${audio[video.id] ? "mp3" : "mp4"}`,
+    ...(audio[video.id] ? { type: "audio/mpeg", bytes: audio[video.id].bytes } : {}),
     // Per-episode art through the same entitlement-checked route, so the URL
     // an app caches is stable and never a signed bunny.net one.
     imageUrl: `${base}/api/feed/${encodeURIComponent(token)}/${encodeURIComponent(video.id)}.jpg`,
