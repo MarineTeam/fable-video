@@ -18,6 +18,7 @@
 // `restricted`, or deleting the group), so moving a viewer between groups
 // grants no power they did not have. What it adds is visibility of people,
 // which is what the viewers.read requirement covers.
+import { forgetSpace } from "../../../lib/features/groupSpaces";
 import { requireCapability } from "../../../lib/guard";
 import { hasCapability } from "../../../lib/capabilities";
 import { oneTrimmed } from "../../../lib/params";
@@ -283,6 +284,9 @@ async function handler(req, res) {
       return res.status(502).json({ error: "Could not delete the group" });
     }
     if (!removed) return res.status(404).json({ error: "Group not found" });
+    // Its page goes too: a later group of the same name would otherwise open
+    // onto this one's posts, its id being made from the name.
+    await forgetSpace(groupId(name)).catch((err) => console.error("Could not delete a deleted group's page:", err));
     // Per-group publish windows are keyed on the group id, which is derived
     // from the NAME — a later group called the same would otherwise inherit
     // every early-access window this one had. Best-effort: the group is gone

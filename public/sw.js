@@ -16,6 +16,10 @@
  */
 const CACHE = "mvp-static-v1";
 
+/* /downloads, the one page that opens without a connection. Its handlers only
+   ever answer for that page and its own scripts (public/sw-offline.js). */
+importScripts("/sw-offline.js");
+
 // Non-secret, public assets safe to cache — same content for every visitor,
 // nothing per-user or session-scoped. The icons are truly immutable files;
 // manifest.webmanifest is generated server-side from the admin-set site name
@@ -45,7 +49,7 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))
+        Promise.all(keys.filter((key) => key !== CACHE && !key.startsWith("portal-offline-")).map((key) => caches.delete(key)))
       )
       .then(() => self.clients.claim())
   );

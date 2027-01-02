@@ -793,6 +793,8 @@ because Upstash JSON-parses all-digit strings into numbers.
 
 ### (s) Invariant (d) amended: the podcast feed may redirect to a signed, short-lived CDN media URL — nothing else may
 
+**Amended 2027-01-02:** listening, saving for offline and the audio conversion job may too — see "lib/features".
+
 **Statement:** Invariant (d) and change-control rule 3 say no direct bunny CDN file
 URLs anywhere. A podcast feed cannot honour that literally — podcast apps fetch a media
 URL, they do not render an iframe — so (d) is **narrowed**, not abandoned, and the
@@ -1185,7 +1187,7 @@ into it (`lib/scripture.js`, `lib/comments.js` and `lib/redis.js` are the except
   sections that person may use.
 - **`/api/unsubscribe` has no session, on purpose.** Its HMAC token names one address, and the one thing it can do is
   turn that address's email off. POST only, so a link scanner cannot trigger it. `proxy.js`'s matcher leaves it out.
-- **`/api/cron/digest`** is gated by `CRON_SECRET` like the other job. An address is claimed before its email is sent
+- **The weekly email** is sent by `/api/cron/daily`, which is gated by `CRON_SECRET` like the other job. An address is claimed before its email is sent
   and released on failure: never two in a week. Access is decided at sending time.
 - **A live address reaches only the people the event is for**, and only once it opens. It is framed only if
   `embedAddress` recognises the service.
@@ -1203,7 +1205,6 @@ into it (`lib/scripture.js`, `lib/comments.js` and `lib/redis.js` are the except
 | `admin/transcript` · `admin/dropoff` · `admin/comments` | `videos.manage` · `analytics.read` · `comments.manage`, per video under a group limit |
 | `admin/tools` | any of the above |
 | `admin/backup` | owner |
-| `cron/digest` | `CRON_SECRET` |
 | `unsubscribe` | signed token |
 
 | Key (after `fablevideo:`) | Type | Shape | Written by | Limit |
@@ -1222,7 +1223,58 @@ into it (`lib/scripture.js`, `lib/comments.js` and `lib/redis.js` are the except
 
 Comments (`comments:{video}`) also gained `parentId`, always a top-level comment.
 
-**Verify with:** `npm test -- features scopedStaffRoutes`. `features.redis.test.js` runs every route above against a
+**Added 2027-01-02** (handouts, tags, courses, group pages, live chat and reminders, weekly backups, AI, listening,
+downloads, languages, big screen):
+
+- **Direct media addresses have two more callers.** `/api/media` gives a signed-in viewer a signed file address good for
+  up to four hours, for listening or saving, and `/api/cron/audio` gives the conversion job one. The first is off until staff
+  turn it on and checks `visibleVideo` every time; the second answers only to `CRON_SECRET`. The normal player still
+  never sees one.
+- **Storage is private.** `BUNNY_STORAGE_KEY` stays on the server, and handouts and backups are streamed through routes
+  that have checked the caller. Only audio is served by a pull zone, and `listening.js` refuses to without a token key,
+  because that zone also holds the handouts.
+- **Group pages and chat carry names, never addresses.** Membership is asked every time. Staff are not let in by being
+  staff: whoever appoints leaders can appoint themselves, and that is logged.
+- **Quiz answers never leave the server**, and a certificate may unlock nothing.
+- **The AI sees only what the asker may watch**, and only as material. Passage numbers it was not offered are dropped; an
+  answer resting on none is not shown. `takeFromToday` is the one limit here that fails closed: it bounds the bill.
+- **`public/sw-offline.js` keeps one page, `/downloads`**, and its scripts. That page has no `getServerSideProps` and must
+  hold nothing about the person. Nothing else may be added to that cache.
+- **Text is translated by its English wording** (`components/features/Translate.js`). What people wrote must sit inside
+  `translate="no"` or one of the classes listed there. Changing an English phrase loses its translation: change the key
+  in all four files of `lib/features/languages`.
+- **`/api/cron/daily`** replaces `/api/cron/digest`; one job, because the host's free plan limits how many there are.
+
+| Route | Guard |
+|---|---|
+| `watch-extras`, `handouts`, `browse`, `course`, `groups`, `live-chat`, `language`, `ask`, `media`, `nav` | `requireViewerCtx` |
+| `admin/tags`, `admin/courses`, `admin/listening` | `videos.manage`, unscoped |
+| `admin/handouts`, `admin/handout-part` · `admin/summary` | `videos.manage`, per video under a group limit (a series needs none) |
+| `admin/groupspaces` | `groups.manage` and `viewers.read`, unscoped |
+| `admin/backup-store` | owner |
+| `cron/daily`, `cron/audio` | `CRON_SECRET` |
+| `assetlinks` | none: public by design, 404 until configured |
+
+| Key (after `fablevideo:`) | Type | Shape | Written by | Limit |
+|---|---|---|---|---|
+| `video_tags` | HASH | video id → `{speakers, topics}` | `tags.js` | 10 of each; deleted with the video |
+| `speakers` | HASH | name in lower case → `{name, bio}` | `tags.js` |  |
+| `handouts` | HASH | `v:{video}` or `s:{series}` → list of files, links, questions | `handouts.js`; files in storage under `handouts/` | 20 each; deleted with the video or series |
+| `courses` | HASH | series id → `{passMark, quizzes}`, **including the right answers** | `courses.js` | deleted with the series |
+| `course_results:{email}` | HASH | `{series}:{video}` → score | `courses.js` | deleted with the viewer |
+| `certificates` | HASH | id → `{email, name, seriesId, title, at}` | `courses.js` | deleted with the viewer |
+| `groupspaces` | HASH | group id → `{leaders, note, noteAt}` | `groupSpaces.js` | deleted with the group |
+| `groupposts:{group}` | HASH | post id → post, with its author's address (never sent out) | `groupSpaces.js` | 500; deleted with the group |
+| `display_names` | HASH | email → the name they go by on group pages | `groupSpaces.js` | deleted with the viewer |
+| `live_remind:{event}`, `live_reminded:{event}` | SET | addresses that asked; that were told | `liveExtras.js` | about 30 days after the event |
+| `livechat:{event}` | LIST | messages | `liveExtras.js` | 500; 30 days |
+| `languages` | HASH | email → language chosen | `languageStore.js` | deleted with the viewer |
+| `listening` | STRING | `{listen, downloads}` | `listening.js` |  |
+| `audio` | HASH | video id → `{bytes, at}` of its MP3 | `listening.js` via `/api/cron/audio` | deleted with the video |
+| `summaries` | HASH | video id → saved summary | `summaries.js` | deleted with the video |
+| `ai_use:{day}` | STRING | AI uses that day | `ai.js` | 2 days |
+
+**Verify with:** `npm test -- features languages scopedStaffRoutes`. `features.redis.test.js` runs every route above against a
 real redis-server, and fails if a route built on `lib/portal.js` is not in its list.
 
 ## Provenance and maintenance

@@ -73,9 +73,10 @@ function MarineDocument({ appleTitle, appleIcon }) {
 // baked), so skip the network call for them rather than let a build-time
 // Redis outage (real, or — as in CI — a deliberately unreachable dummy host)
 // print a caught-but-alarming error into every build log. Next's automatic
-// /404 is the only one in this app; every real page opts out of static
-// optimization via getServerSideProps, so this list should stay this short.
-const STATICALLY_GENERATED_PATHS = new Set(["/404", "/_error"]);
+// /404 is one. /downloads is the other, and the only page of ours: it has no
+// getServerSideProps so that it can open with no connection. Every other page
+// has one, so this list should stay this short.
+const STATICALLY_GENERATED_PATHS = new Set(["/404", "/_error", "/downloads"]);
 
 MarineDocument.getInitialProps = async (ctx) => {
   const initialProps = await Document.getInitialProps(ctx);

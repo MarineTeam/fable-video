@@ -15,18 +15,20 @@ import { scopeAllows } from "../../../../lib/roles";
 import { getSchedule, isLiveFor } from "../../../../lib/schedule";
 import { mediaEnabled, signCdnPath, signedMp4Url } from "../../../../lib/bunnyMedia";
 import { getVideo } from "../../../../lib/bunny";
+import { audioIndex, audioUrl } from "../../../../lib/features/listening";
 import { oneString } from "../../../../lib/params";
 import { allowRequest } from "../../../../lib/ratelimit";
 import { withMonitorApi } from "../../../../lib/monitor";
 
-// "<guid>.mp4" -> the episode's media; "<guid>.jpg" -> its artwork. Anything
+// "<guid>.mp4" -> the episode's media; ".mp3" -> its sound alone, where that
+// has been made; "<guid>.jpg" -> its artwork. Anything
 // else is refused rather than coerced: the id becomes a CDN path, so it must
 // be exactly what we expect.
 function parseFile(file) {
   // Strict string: a repeated query key arrives as an array, and joining one
   // into a path is exactly the coercion lib/params.js exists to prevent.
   const name = oneString(file) || "";
-  const kind = name.endsWith(".mp4") ? "media" : name.endsWith(".jpg") ? "artwork" : null;
+  const kind = name.endsWith(".mp4") ? "media" : name.endsWith(".mp3") ? "audio" : name.endsWith(".jpg") ? "artwork" : null;
   if (!kind) return null;
   const id = name.slice(0, -4);
   return /^[A-Za-z0-9-]{8,64}$/.test(id) ? { id, kind } : null;
@@ -101,6 +103,8 @@ async function handler(req, res) {
     const name = String(video?.thumbnailFileName || "thumbnail.jpg");
     if (!THUMBNAIL_FILE.test(name)) return res.status(404).json({ error: "Not found" });
     url = signCdnPath(`/${videoId}/${name}`);
+  } else if (file.kind === "audio") {
+    url = (await audioIndex())[videoId] ? audioUrl(videoId, 15 * 60) : null;
   } else {
     url = signedMp4Url(videoId);
   }

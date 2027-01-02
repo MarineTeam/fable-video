@@ -313,13 +313,30 @@ Inert until both VAPID keys are set. Generate them with
 
 | Variable | What it does |
 | --- | --- |
-| `CRON_SECRET` | Switches on the weekly email (`/api/cron/digest`) and `/api/cron/transcripts`, the scheduled job that collects finished transcriptions. 16+ random characters (**secret**); Vercel sends it to the job as `Authorization: Bearer …` on every run. Unset, blank or shorter → the route answers 404 and transcripts are collected only when an admin opens the Videos tab. |
+| `CRON_SECRET` | Switches on the daily job (`/api/cron/daily`: event reminders, the weekly email, the backup) and `/api/cron/transcripts`, the scheduled job that collects finished transcriptions. 16+ random characters (**secret**); Vercel sends it to the job as `Authorization: Bearer …` on every run. Unset, blank or shorter → the route answers 404 and transcripts are collected only when an admin opens the Videos tab. |
 
 The schedule lives in `vercel.json` and is **daily** (`0 6 * * *`, UTC),
 because Vercel's Hobby plan refuses to deploy a cron that runs more often. On
 Pro, change it to `*/15 * * * *` so transcripts appear within a quarter of an
 hour. The route sits outside `proxy.js`, so geo enforcement and sessions never
 see it; the secret is its only gate.
+
+### File storage, backups, audio, AI and Android
+
+All optional; each feature stays hidden or says what is missing until its settings are there.
+
+| Variable | What it does |
+|---|---|
+| `BUNNY_STORAGE_ZONE` | Name of a bunny **Storage** zone (not the Stream library). With the key, switches on handout uploads. This portal keeps to the folder `fablevideo/`, so portals can share a zone. |
+| `BUNNY_STORAGE_KEY` | The zone's password (**secret**), under *FTP & API access*. |
+| `BUNNY_STORAGE_HOST` | The host shown there, if the zone is not in the default region (`storage.bunnycdn.com`). |
+| `BACKUP_KEY` | 16+ characters (**secret**). Switches on the weekly encrypted backup, together with storage and `CRON_SECRET`. **Keep a copy outside the portal: without it no backup can be opened.** |
+| `BUNNY_AUDIO_HOSTNAME` | Host of a pull zone connected to the storage zone; serves the audio files. |
+| `BUNNY_AUDIO_TOKEN_KEY` | That pull zone's token authentication key (**secret**). Required: turn token authentication **on** first, because the same zone holds the handouts and backups. |
+| `ANTHROPIC_API_KEY` | (**secret**) Switches on *Ask the library* and summary drafts. |
+| `AI_MODEL` | Another Claude model. Default `claude-opus-5-6`, which needs 30-day data retention; an organization with zero data retention should set `claude-opus-5-5`. |
+| `AI_DAILY_LIMIT` | AI uses a day for the whole portal (a question or a draft). Default 200. |
+| `ANDROID_APP_ID`, `ANDROID_CERT_SHA256` | Package name and signing certificate fingerprint(s) of a packaged Android app. Publishes `/.well-known/assetlinks.json`; 404 without both. |
 
 ### Optional — podcast feed
 
@@ -508,7 +525,12 @@ pages/
     rating.js             The viewer's own 👍/👎 on one video
     comments.js           Comments under a video — list / add / delete (gated like watching)
     series.js, my-notes.js, watched.js, required.js, live.js, digest.js,
-    search-moments.js, comment-report.js     Viewer routes of lib/features (below)
+    search-moments.js, comment-report.js, browse.js, handouts.js, course.js, groups.js,
+    live-chat.js, language.js, ask.js, media.js, nav.js, watch-extras.js
+                          Viewer routes of lib/features (below)
+    cron/daily.js         Event reminders, the weekly email, the weekly backup (CRON_SECRET)
+    cron/audio.js         What the nightly audio workflow asks and reports (CRON_SECRET)
+    assetlinks.js         /.well-known/assetlinks.json for a packaged Android app; public
     unsubscribe.js        Stops the weekly email from its signed link — no session, POST only
     transcript/[id].js    One video's transcript, gated like the watch page
     feed/[token].js       Private podcast feed (RSS); feed/[token]/[file].js is episode art
@@ -599,7 +621,8 @@ lib/
   commentsStore.js        Comments per video (Redis; cap enforced by a Lua script)
   portal.js               What lib/features needs from this portal: access, library, groups, mail
   features/               Series, notes, required viewing, live events, weekly email, spoken passages,
-                          transcript corrections, exports, backup. The same files in all three portals.
+                          transcript corrections, exports, backup, tags, handouts, courses, group pages,
+                          live chat, listening, languages, AI. The same files in all three portals.
   appIcon.js              Admin-set app icon: PNG-only validation (pure)
   uploadGrants.js         Groups ticked at upload time
   params.js               Request-parameter readers that reject wrong types
@@ -809,7 +832,8 @@ The feed serves media from the bunny.net CDN pull zone, so it needs
    that setting was turned on. Existing recordings have no MP4 and their
    episodes will fail to download until they are re-uploaded.
 
-**Episodes are video, not audio.** bunny.net Stream has no audio-only or MP3
+**Episodes are video until they have an audio file** (see "Setting up audio" below); then they are MP3, at an address
+ending in `.mp3`. Without one: bunny.net Stream has no audio-only or MP3
 rendition — this was checked against their documentation, not assumed. Episodes
 are therefore MP4 video at the height set by `BUNNY_MP4_HEIGHT` (default 720).
 They play in essentially every podcast app, but a 90-minute service is a much
@@ -828,7 +852,7 @@ address, or an account that lost access — returns an identical `404`.
 [FEATURES.md](FEATURES.md) lists what these do. What needs setting up, or care:
 
 - **Weekly email** — needs `RESEND_API_KEY` and `EMAIL_FROM`, the portal's address (`APP_BASE_URL`) and `CRON_SECRET` (16+ random characters). Until
-  all are set, the checkbox is not offered. `/api/cron/digest` runs on Friday and Saturday mornings (UTC,
+  all are set, the checkbox is not offered. `/api/cron/daily` sends it on Friday and Saturday mornings (UTC,
   `vercel.json`); nobody gets two in a week, and the second run finishes what the first could not.
 - **Required viewing and group-only events** go by groups (viewer tags). Asking a group to watch a video does not
   give it access; the report marks videos a member cannot see.
@@ -838,6 +862,33 @@ address, or an account that lost access — returns an identical `404`.
   push subscriptions and podcast links. It holds email addresses and private notes, so store it accordingly. *Restore*
   replaces every item the file mentions and leaves the rest, which also brings back people removed and share links
   revoked since. Keep the page open until it says it has finished.
+
+## Setting up audio, offline saving, backups and the AI
+
+- **Handouts** — create a Storage zone at bunny.net and set the two `BUNNY_STORAGE_*` values. Links and discussion
+  questions work without it.
+- **Listening and saving for offline** — turn them on in `/admin` → Tools → Listening. Without audio files they use the
+  smallest video file, so the library needs **MP4 Fallback**. Saving also needs the browser to be allowed to read the
+  file: in the pull zone's *Headers* settings, turn on CORS headers and add `mp4` and `mp3` to the list of extensions.
+- **Audio files** — bunny makes none, so `.github/workflows/audio.yml` converts the library on GitHub every night, 20
+  videos at a time:
+  1. Connect a pull zone to the storage zone, turn on **token authentication**, and set `BUNNY_AUDIO_HOSTNAME` and
+     `BUNNY_AUDIO_TOKEN_KEY`.
+  2. In this repository's *Settings → Secrets and variables → Actions*, add the **variable** `PORTAL_URL` (this portal's
+     address) and the **secrets** `CRON_SECRET`, `BUNNY_STORAGE_ZONE` and `BUNNY_STORAGE_KEY` (and `BUNNY_STORAGE_HOST`
+     if the portal has one), with the same values as the portal.
+  3. Run *Audio* from the Actions tab, or wait for the night. It uses GitHub Actions minutes. If the video
+     library only allows certain countries, GitHub's machines have to be in one of them.
+- **Weekly backup** — made by the daily job on the first day, other than Friday and Saturday, when the last is a week old;
+  the newest eight are kept. `/admin` → Tools → Backup lists them, makes one now, and downloads one **decrypted**, which is
+  the file *Restore* takes. They sit in the same bunny account as the videos, so download one somewhere else now and then.
+- **Ask the library and summary drafts** — each question makes two requests to Anthropic and costs money. What is sent is
+  the question, then short transcript passages from videos that person may watch; for a draft, the title and the whole
+  transcript. No name or address is sent. A request one model declines is passed to another by Anthropic
+  (`fallbacks`). Limits are per person and per day (`AI_DAILY_LIMIT`), and set a spending limit in the Anthropic console too.
+  `lib/features/ai.js` uses plain `fetch`, not Anthropic's SDK, under this repo's no-new-dependencies rule.
+- **Daily job** — `/api/cron/daily` sends event reminders every morning, the weekly email on Friday and Saturday, and makes
+  the backup on other days. It needs `CRON_SECRET`.
 
 ## Security notes
 
