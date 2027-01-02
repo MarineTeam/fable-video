@@ -8,6 +8,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Newest first. Each block is one merged pull request; the entries below the
 last block are the earlier part of this unreleased cycle.
 
+### 2027-01-02 — Playlists, reading plans, event sign-up, translations, recordings and linked portals
+
+#### Added
+
+- **Ten more features, built the same way in all three portals**: playlists and favorites, shared with a group; *Picked
+  for you*; Bible reading plans with a morning reminder; translated transcripts and captions; watching together in step;
+  event sign-up with a waiting list and check-in; questions and polls at events; one draft of everything a new video
+  needs; recordings of events fetched into the library; and, for owners of several portals, one place to copy videos and
+  manage viewers across them.
+- **Recordings, AI drafts and linked portals are off until set up**: see "Setting up recordings, translations and linked
+  portals" in the README.
+- **Viewer removal is one function** (`lib/viewerRemoval.js`), used by the Viewers tab and by linked portals.
+
 ### 2027-01-02 — Courses, groups, handouts, listening, languages, AI answers and backups
 
 #### Added
