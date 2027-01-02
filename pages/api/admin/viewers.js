@@ -8,12 +8,10 @@ import { isEnvAdmin, normalizeEmail, parseEmailList } from "../../../lib/auth";
 import {
   addViewers,
   listViewers,
-  removeViewer,
   setViewerTags,
 } from "../../../lib/store";
 import {
   CAP,
-  clearRolesForEmail,
   loadRoleAssignments,
   loadRoles,
   sortedRoles,
@@ -27,7 +25,7 @@ import {
   placementGroup,
   tagChangeProblem,
 } from "../../../lib/staffScopeRules";
-import { deleteFeedToken } from "../../../lib/feedTokens";
+import { endAccess } from "../../../lib/viewerRemoval";
 import { forgetViewerData } from "../../../lib/viewerData";
 import { logAction } from "../../../lib/audit";
 import { withMonitorApi } from "../../../lib/monitor";
@@ -246,17 +244,7 @@ async function handler(req, res) {
       }
     }
     try {
-      await removeViewer(email);
-      // A role grants library access on its own (anyone holding a capability
-      // is implicitly approved), so removing someone has to clear their
-      // assignments too — otherwise "remove" would leave a way back in.
-      await clearRolesForEmail(email);
-      // Best-effort: their feed would deny on its next poll regardless,
-      // because entitlement is re-resolved per fetch (lib/feedAccess.js).
-      // Deleting the token anyway keeps that fact obvious rather than
-      // leaving a live-looking row behind for someone to later "optimize"
-      // the feed by trusting.
-      await deleteFeedToken(email).catch(() => {});
+      await endAccess(email);
     } catch (err) {
       console.error("Could not remove viewer:", err);
       return res.status(502).json({ error: "Could not remove viewer" });

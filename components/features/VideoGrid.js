@@ -4,17 +4,19 @@ import { watchHref } from "../../lib/watchPath";
 
 // Videos as cards. Thumbnail addresses are signed and short-lived, so they are
 // plain images: nothing may resize or cache them on the way.
-export default function VideoGrid({ videos }) {
+// `note` may say something under one.
+export default function VideoGrid({ videos, note = null, query = "" }) {
   return (
     <div className="pt-grid">
       {videos.map((v) => (
-        <Link key={v.guid} href={watchHref(v.guid)} className="card pt-video" translate="no">
+        <Link key={v.guid} href={`${watchHref(v.guid)}${query}`} className="card pt-video">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {v.thumbnail ? <img src={v.thumbnail} alt="" loading="lazy" /> : null}
-          <strong>{v.title}</strong>
-          <span className="pt-muted">
+          <strong translate="no">{v.title}</strong>
+          <span className="pt-muted" translate="no">
             {[v.speakers.join(", "), v.length ? clock(v.length) : "", v.finished ? "✓" : ""].filter(Boolean).join(" · ")}
           </span>
+          {note ? note(v) : null}
         </Link>
       ))}
     </div>
