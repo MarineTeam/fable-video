@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import AppShell from "../components/AppShell";
 import HomeExtras from "../components/features/HomeExtras";
+import MeaningSearch from "../components/features/MeaningSearch";
 import SearchMoment, { momentHref, useMoments } from "../components/features/SearchMoment";
 import { PlayIcon, SearchIcon } from "../components/icons";
 import { auth0 } from "../lib/auth0";
@@ -552,6 +553,7 @@ export default function Home({
         </div>
       ) : null}
 
+      <MeaningSearch query={debouncedQuery} />
       {loading ? (
         <div className="muted loading-note">Loading videos…</div>
       ) : videos.length === 0 ? (
