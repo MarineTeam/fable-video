@@ -37,6 +37,8 @@ import Head from "next/head";
 import { getVideo, signEmbedUrl } from "../../../lib/bunny";
 import { isPublicVideo } from "../../../lib/publicVideos";
 import { getSchedule, isLive } from "../../../lib/schedule";
+import { decide } from "../../../lib/features/reviewRules";
+import { loadReview } from "../../../lib/review";
 import { getChapters, getNotes } from "../../../lib/videoMeta";
 import { formatTimestamp } from "../../../lib/chapters";
 import { notesLines } from "../../../lib/notes";
@@ -90,7 +92,8 @@ async function gssp({ req, params }) {
   } catch {
     return { notFound: true };
   }
-  if (!video?.guid) return { notFound: true };
+  // Not published, or for some groups only: a visitor is in none of them.
+  if (!video?.guid || decide(await loadReview(), video) !== null) return { notFound: true };
 
   // Decoration only, best-effort — same posture as the signed-in watch page.
   let chapters = [];

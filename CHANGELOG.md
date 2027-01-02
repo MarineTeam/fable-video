@@ -8,6 +8,19 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Newest first. Each block is one merged pull request; the entries below the
 last block are the earlier part of this unreleased cycle.
 
+### 2027-01-02 — Publishing, prayer, serving, families, clips, voices and giving
+
+#### Added
+
+- **Ten more features, built the same way in all three portals**: new videos can start hidden until someone publishes
+  them, to everyone or to chosen groups; a prayer wall; sermon notes with words to fill in; a rota for events, with swaps and
+  reminders; a follow-up list for staff and group leaders; search by meaning; spoken translations; short captioned clips
+  for social media; children's profiles; and giving through Stripe.
+- **All are off, or show nothing, until set up**: see "Setting up clips, voices, search by meaning and giving" in the README.
+- **Events limited to some groups can now be recorded automatically**: the recording is shown to those groups only.
+- **The sign-in client is wrapped** (`lib/auth0.js`, `lib/features/kidMode.js`): in a browser handed to a child, nobody is signed in as
+  far as the rest of the portal can tell.
+
 ### 2027-01-02 — Playlists, reading plans, event sign-up, translations, recordings and linked portals
 
 #### Added

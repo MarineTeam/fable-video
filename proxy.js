@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth0 } from "./lib/auth0";
+import { keepToKids } from "./lib/features/kidGate";
 import {
   adminGeoBypassEmails,
   adminGeoWhitelist,
@@ -21,7 +22,7 @@ export async function proxy(request) {
     // fail-open reasoning as the rest of this check).
     let email = null;
     try {
-      const session = await auth0.getSession(request);
+      const session = await auth0.getAnySession(request);
       email = session?.user?.email || null;
     } catch (err) {
       console.error("Could not read session for geo bypass check:", err);
@@ -42,7 +43,7 @@ export async function proxy(request) {
       });
     }
   }
-  return auth0.middleware(request);
+  return (await keepToKids(auth0, request)) || auth0.middleware(request);
 }
 
 export const config = {
